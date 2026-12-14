@@ -129,14 +129,22 @@ pub fn human_size(bytes: u64) -> String {
 
 /// `folder` display from search.py: parent dir with the home prefix
 /// collapsed to `~`.
+///
+/// Deliberately parses `path` as a string (splitting on either `/` or `\`)
+/// rather than via `std::path::Path`: the indexes are produced on Windows
+/// and store backslash paths, but this crate's tests (and CI) also run on
+/// Linux/macOS, where `Path` treats a whole backslash path as one opaque
+/// component and `parent()` degenerates to "".
 pub fn display_folder(path: &str, home: &Path) -> String {
-    let parent = Path::new(path).parent().unwrap_or_else(|| Path::new(""));
-    let parent_s = parent.to_string_lossy();
+    let parent = match path.rfind(['/', '\\']) {
+        Some(idx) => &path[..idx],
+        None => "",
+    };
     let home_s = home.to_string_lossy();
-    if !home_s.is_empty() && parent_s.starts_with(home_s.as_ref()) {
-        format!("~{}", &parent_s[home_s.len()..])
+    if !home_s.is_empty() && parent.starts_with(home_s.as_ref()) {
+        format!("~{}", &parent[home_s.len()..])
     } else {
-        parent_s.into_owned()
+        parent.to_string()
     }
 }
 
